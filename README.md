@@ -46,7 +46,7 @@ xattr -d com.apple.quarantine sni-scanner
 
 Turn off your VPN first.
 
-### Step 1: Prepare Input File
+### Step 1: Prepare Targets File
 
 Create a file named `targets.txt` next to the program:
 
@@ -82,8 +82,8 @@ Custom example:
 
 | Option | Default | Description | Example |
 |---|---|---|---|
-| `--targets` | `targets.txt` | Input file containing domains/IPs | `--targets my-list.txt` |
-| `--result` | `result.txt` | Output file for the result | `--result my-result.txt` |
+| `--targets` | `targets.txt` | Targets file containing domains/IPs | `--targets my-list.txt` |
+| `--result` | `result.txt` | Result file | `--result my-result.txt` |
 | `--sni` | `www.cloudflare.com` | Domain to test IPs with | `--sni example.com` |
 | `--timeout` | `2` | Timeout in seconds | `--timeout 5` |
 | `--retry` | `1` | Retry count for failed ports | `--retry 2` |

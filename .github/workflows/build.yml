@@ -65,13 +65,13 @@ jobs:
 
             | Device | File |
             |---|---|
-            | Windows | `sni-scanner_windows_amd64.exe` |
-            | Windows on ARM | `sni-scanner_windows_arm64.exe` |
-            | Mac with Apple chip (M1 or newer) | `sni-scanner_macos_arm64` |
-            | Mac with Intel chip | `sni-scanner_macos_amd64` |
-            | Linux | `sni-scanner_linux_amd64` |
-            | Linux on ARM | `sni-scanner_linux_arm64` |
-            | Android (Termux) | `sni-scanner_android_arm64` |
+            | Windows | [sni-scanner_windows_amd64.exe](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_windows_amd64.exe) |
+            | Windows on ARM | [sni-scanner_windows_arm64.exe](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_windows_arm64.exe) |
+            | Mac with Apple chip (M1 or newer) | [sni-scanner_macos_arm64](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_macos_arm64) |
+            | Mac with Intel chip | [sni-scanner_macos_amd64](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_macos_amd64) |
+            | Linux | [sni-scanner_linux_amd64](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_linux_amd64) |
+            | Linux on ARM | [sni-scanner_linux_arm64](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_linux_arm64) |
+            | Android (Termux) | [sni-scanner_android_arm64](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/sni-scanner_android_arm64) |
 
             How to use it: https://github.com/${{ github.repository }}#usage
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "SNI Scanner $GITHUB_REF_NAME" --notes "$NOTES" --generate-notes
