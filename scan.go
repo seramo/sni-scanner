@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -17,12 +18,15 @@ import (
 var (
 	cdnPorts = []string{"443", "2053", "2083", "2087", "2096", "8443"}
 
-	errPending = errors.New("not checked yet")
+	errPending     = errors.New("not checked yet")
+	errDifferentIP = errors.New("different IP")
+	errNoIP        = errors.New("no IP in reply")
 )
 
 type scanner struct {
 	ports    []string
 	sni      string // domain to test targets that are IPs with
+	userIP   net.IP // the IP that Cloudflare should see, nil if unknown
 	timeout  time.Duration
 	attempts int
 	slots    chan struct{}  // one per simultaneous connection
@@ -79,12 +83,7 @@ func (s *scanner) resolve(target string) (ips []net.IP, err error) {
 	if ip := net.ParseIP(target); ip != nil {
 		return []net.IP{ip}, nil
 	}
-	resolver := net.DefaultResolver
-	if runtime.GOOS == "android" { // it has no resolv.conf for Go to read
-		resolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, network, "1.1.1.1:53")
-		}}
-	}
+	resolver := newResolver()
 	for range s.attempts {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		ips, err = resolver.LookupIP(ctx, "ip4", target)
@@ -94,6 +93,16 @@ func (s *scanner) resolve(target string) (ips []net.IP, err error) {
 		}
 	}
 	return ips, err
+}
+
+func newResolver() *net.Resolver {
+	if runtime.GOOS != "android" {
+		return net.DefaultResolver
+	}
+	// Android has no resolv.conf for Go to read
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, network, "1.1.1.1:53")
+	}}
 }
 
 func (s *scanner) scanIP(target string, ip net.IP) result {
@@ -185,10 +194,35 @@ func (s *scanner) probe(target, ip, port string) probe {
 		return probe{err: err}
 	}
 	defer resp.Body.Close()
-	if _, err := io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)); err != nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
 		return probe{err: err}
 	}
-	return probe{latency: time.Since(start)}
+	latency := time.Since(start)
+	if err := s.checkIP(string(body)); err != nil {
+		return probe{err: err}
+	}
+	return probe{latency: latency}
+}
+
+// checkIP finds relays: they pass the real certificate on, but Cloudflare sees their IP.
+func (s *scanner) checkIP(trace string) error {
+	if s.userIP == nil {
+		return nil
+	}
+	for line := range strings.Lines(trace) {
+		value, found := strings.CutPrefix(line, "ip=")
+		seen := net.ParseIP(strings.TrimSpace(value))
+		if !found || seen == nil {
+			continue
+		}
+		// An IPv4 and an IPv6 address of the same user cannot be compared
+		if (seen.To4() == nil) == (s.userIP.To4() == nil) && !seen.Equal(s.userIP) {
+			return errDifferentIP
+		}
+		return nil
+	}
+	return errNoIP
 }
 
 func notFound(err error) bool {
@@ -209,10 +243,13 @@ func wrongCertificate(err error) bool {
 }
 
 func retryable(err error) bool {
-	return err != nil && !wrongCertificate(err)
+	return err != nil && !wrongCertificate(err) && err != errDifferentIP && err != errNoIP
 }
 
 func reason(err error) string {
+	if err == errDifferentIP || err == errNoIP {
+		return err.Error()
+	}
 	if notFound(err) {
 		return "domain not found"
 	}

@@ -141,3 +141,50 @@ a.test   1.1.1.2  10ms    443
 		t.Error("only the saved report should list many failed addresses")
 	}
 }
+
+func TestCheckIP(t *testing.T) {
+	for _, test := range []struct {
+		userIP, trace string
+		want          error
+	}{
+		{"1.2.3.4", "fl=1\nip=1.2.3.4\nts=1\n", nil},
+		{"1.2.3.4", "fl=1\nip=5.6.7.8\nts=1\n", errDifferentIP},
+		{"1.2.3.4", "ip=2001:db8::1\n", nil},
+		{"2001:db8::2", "ip=2001:db8::1\n", errDifferentIP},
+		{"1.2.3.4", "<html>", errNoIP},
+		{"", "<html>", nil},
+	} {
+		s := &scanner{userIP: net.ParseIP(test.userIP)}
+		if got := s.checkIP(test.trace); got != test.want {
+			t.Errorf("user %q, trace %q: got %v, want %v", test.userIP, test.trace, got, test.want)
+		}
+	}
+}
+
+func TestDifferentIP(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "ip=5.6.7.8\n")
+	}))
+	defer server.Close()
+	trusted := x509.NewCertPool()
+	trusted.AddCert(server.Certificate())
+	s := &scanner{ports: []string{portOf(server.Listener)}, sni: "example.com", roots: trusted, userIP: net.ParseIP("1.2.3.4"), timeout: 3 * time.Second, attempts: 2, slots: make(chan struct{}, 2)}
+	if got := s.scanTarget("127.0.0.1"); len(got[0].open) != 0 || got[0].reason != "different IP" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestFindUserIP(t *testing.T) {
+	reply := `{"ip": "1.2.3.4", "country": "x"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, reply)
+	}))
+	defer server.Close()
+	if got := findUserIP(server.URL); got.String() != "1.2.3.4" {
+		t.Errorf("got %v", got)
+	}
+	reply = "<html>"
+	if got := findUserIP(server.URL); got != nil {
+		t.Errorf("got %v from a wrong reply", got)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -38,6 +39,7 @@ func run() error {
 	targetsFile := flag.String("targets", defaultTargets, "`file` with domains and IPs")
 	resultFile := flag.String("result", "result.txt", "`file` to save the result")
 	sni := flag.String("sni", "www.cloudflare.com", "`domain` to test IPs with")
+	ip := flag.String("ip", "auto", "your public `IP`, to find addresses that change it")
 	timeout := flag.Int("timeout", 2, "`seconds` to wait for a reply")
 	retry := flag.Int("retry", 1, "`times` to retry a failed port")
 	showVersion := flag.Bool("version", false, "show the version")
@@ -69,12 +71,29 @@ func run() error {
 			return fmt.Errorf("put %s before the addresses", arg)
 		}
 	}
+	var userIP net.IP
+	if *ip != "auto" {
+		if userIP = net.ParseIP(*ip); userIP == nil {
+			return fmt.Errorf("--ip %s is not an IP", *ip)
+		}
+	}
 	targets, err := readTargets(*targetsFile, flag.Args())
 	if err != nil {
 		return err
 	}
 
+	if userIP == nil {
+		fmt.Println("Finding your IP...")
+		userIP = findUserIP(userIPService)
+	}
+	if userIP != nil {
+		fmt.Printf("Your IP: %s\n\n", userIP)
+	} else {
+		fmt.Print("Your IP: not found, so IP changes are not checked. Use --ip to set it.\n\n")
+	}
+
 	s := &scanner{
+		userIP:   userIP,
 		ports:    cdnPorts,
 		sni:      hostOf(*sni),
 		timeout:  time.Duration(*timeout) * time.Second,

@@ -11,6 +11,7 @@ The **SNI Scanner** checks which domains and IPs really work on the ports used b
 - Works on Windows, macOS, Linux and Android, with nothing else to install
 - Accepts both IPs and domains
 - Checks the connection, the certificate and the web reply, not only the open port
+- Finds addresses that change your IP on the way (hijacked routes)
 - Scans many addresses at the same time
 - Retries failed ports
 - Shows why an address does not work
@@ -85,6 +86,7 @@ Custom example:
 | `--targets` | `targets.txt` | Targets file containing domains/IPs | `--targets my-list.txt` |
 | `--result` | `result.txt` | Result file | `--result my-result.txt` |
 | `--sni` | `www.cloudflare.com` | Domain to test IPs with | `--sni example.com` |
+| `--ip` | `auto` | Your public IP, if it is not found correctly | `--ip 1.2.3.4` |
 | `--timeout` | `2` | Timeout in seconds | `--timeout 5` |
 | `--retry` | `1` | Retry count for failed ports | `--retry 2` |
 | `--version` | - | Show version | `--version` |
@@ -93,6 +95,8 @@ Custom example:
 ## Output Example
 
 ```txt
+Your IP: 203.0.113.7
+
 Working (3)
 ADDRESS        IP             TIME    PORTS
 
@@ -103,20 +107,24 @@ hcaptcha.com   104.19.229.21  84ms    443 2053 2083 2087 2096 8443
 
 example.com    104.20.23.154  120ms   443 2053 8443
 
-Not working (2)
+Not working (3)
 8.8.8.8      wrong certificate
+192.0.2.10   different IP
 bad.example  domain not found
 
 Done in 6s, 2027-01-01 16:30
 Saved to result.txt
 ```
 
-The same result is saved to `result.txt`, so you can check it later. Each address is shown with its working IPs, fastest first.
+The same result, without your IP, is saved to `result.txt`, so you can check it later. Each address is shown with its working IPs, fastest first.
 
 ## Notes
 
 - Ports `443`, `2053`, `2083`, `2087`, `2096` and `8443` are always scanned
 - IPs are tested with the domain `www.cloudflare.com`; use `--sni` to change it
+- Your IP is found with `chabokan.net` and compared with the one Cloudflare sees in `/cdn-cgi/trace`; `different IP` means something on the way changed it
+- If every address shows `different IP`, turn off your VPN or set the right IP with `--ip`
+- If your IP is not found, the scan continues without this check
 - On slow internet, use `--timeout 5 --retry 2`
 - If more than 10 addresses fail, the screen shows only the number for each reason; `result.txt` lists them all
 - It does NOT perform SNI spoofing
