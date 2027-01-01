@@ -1,141 +1,133 @@
 # SNI Scanner
 
-A lightweight Bash tool to scan common CDN ports on a list of IPs and domains.
+A lightweight tool to scan common CDN ports on a list of IPs and domains.
 
 ## Description
 
-The **SNI Scanner** is a simple Bash-based tool designed to check common HTTPS/CDN ports on multiple IP addresses or domains. It supports mixed input (IPs and domains), automatically resolves domains to IP addresses, and scans a list of ports commonly used by CDN providers like Cloudflare.
-
-The tool provides a clear output indicating which ports are open or closed, supports retries, concurrent scanning, logging, optional IP verification through Cloudflare, and generates a final categorized summary report.
+The **SNI Scanner** checks which domains and IPs really work on the ports used by CDN providers like Cloudflare. It shows the working ones first, sorted by speed, and saves the result to a file.
 
 ## Features
 
-- IP & Domain Support: Accepts both IP addresses and domain names as input
-- Automatic DNS Resolution: Resolves domains to one or more IP addresses
-- Custom Port Scanning: Supports custom ports from CLI arguments
-- Retry Support: Retries closed ports multiple times
-- Concurrent Scanning: Faster scans using background jobs
-- Logging System: Saves full activity and summary into a log file
-- Detailed Output:
-    - Shows open ports (✔)
-    - Shows closed ports (✖)
-    - Separates successful and failed targets
-    - Detects unresolved domains
-    - Filters internal/blocked IPs (10.x.x.x)
-- Optional IP Verification:
-    - Automatically detects your public IP
-    - Or allows manual IP input
-    - Verifies the IP seen by Cloudflare using `/cdn-cgi/trace`
-- Lightweight & Fast: Requires only bash, nc, and dig
+- Works on Windows, macOS, Linux and Android, with nothing else to install
+- Accepts both IPs and domains
+- Checks the connection, the certificate and the web reply, not only the open port
+- Scans many addresses at the same time
+- Retries failed ports
+- Shows why an address does not work
 
 ## Getting Started
 
-### Prerequisites
+Download the file for your device:
 
-- Linux / Unix-based system
-- bash
-- nc (netcat)
-- dig (DNS utilities)
-- curl
+| Your device | File |
+|---|---|
+| Windows | [sni-scanner_windows_amd64.exe](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_windows_amd64.exe) |
+| Windows on ARM | [sni-scanner_windows_arm64.exe](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_windows_arm64.exe) |
+| Mac with Apple chip (M1 or newer) | [sni-scanner_macos_arm64](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_macos_arm64) |
+| Mac with Intel chip | [sni-scanner_macos_amd64](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_macos_amd64) |
+| Linux | [sni-scanner_linux_amd64](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_linux_amd64) |
+| Linux on ARM | [sni-scanner_linux_arm64](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_linux_arm64) |
+| Android (Termux) | [sni-scanner_android_arm64](https://github.com/seramo/sni-scanner/releases/latest/download/sni-scanner_android_arm64) |
 
-### Installation
+On macOS, Linux and Android, run this once:
 
-1. Clone the repository:
+```bash
+mv sni-scanner_* sni-scanner
+chmod +x sni-scanner
+```
 
-    ```bash
-    git clone https://github.com/seramo/sni-scanner.git
-    ```
+If macOS blocks it:
 
-2. Navigate to the project directory:
-
-    ```bash
-    cd sni-scanner
-    ```
-
-3. Make the script executable:
-
-    ```bash
-    chmod +x sni-scanner.sh
-    ```
+```bash
+xattr -d com.apple.quarantine sni-scanner
+```
 
 ## Usage
 
+Turn off your VPN first.
+
 ### Step 1: Prepare Input File
 
-Create a file named `targets.txt`:
+Create a file named `targets.txt` next to the program:
 
 ```txt
 104.19.229.21
 example.com
-google.com
+hcaptcha.com
 ```
+
+Without this file, the program asks you for the addresses.
 
 ### Step 2: Run the Scanner
 
-Default usage:
+On Windows, double-click the program. On other systems:
 
 ```bash
-./sni-scanner.sh
+./sni-scanner
+```
+
+Without a file:
+
+```bash
+./sni-scanner example.com 104.19.229.21
 ```
 
 Custom example:
 
 ```bash
-./sni-scanner.sh -f my-targets.txt -p 80,443,8443 -t 3 -r 2 -l result.log
-```
-
-IP verification (auto detect):
-
-```bash
-./sni-scanner.sh -ip
-```
-
-IP verification (manual IP):
-
-```bash
-./sni-scanner.sh -ip 1.2.3.4
+./sni-scanner --targets my-list.txt --timeout 5 --retry 2
 ```
 
 ## CLI Options
 
 | Option | Default | Description | Example |
 |---|---|---|---|
-| `-f` | `targets.txt` | Input file containing domains/IPs | `-f my-targets.txt` |
-| `-p` | `443,2053,2083,2087,2096,8443` | Comma-separated ports to scan | `-p 80,443,8443` |
-| `-t` | `5` | Connection timeout in seconds | `-t 3` |
-| `-r` | `3` | Retry count for closed ports | `-r 2` |
-| `-l` | `log.txt` | Output log file | `-l result.log` |
-| `-ip` | - | Enable IP verification (optional manual IP) | `-ip` or `-ip 1.2.3.4` |
-| `-h` | - | Show help menu | `-h` |
+| `--targets` | `targets.txt` | Input file containing domains/IPs | `--targets my-list.txt` |
+| `--result` | `result.txt` | Output file for the result | `--result my-result.txt` |
+| `--sni` | `www.cloudflare.com` | Domain to test IPs with | `--sni example.com` |
+| `--timeout` | `2` | Timeout in seconds | `--timeout 5` |
+| `--retry` | `1` | Retry count for failed ports | `--retry 2` |
+| `--version` | - | Show version | `--version` |
+| `--help` | - | Show help | `--help` |
 
 ## Output Example
 
 ```txt
-[OK] example.com -> 104.19.229.21 -> 443✔ 2053✔ 2083✖ 2087✖ 2096✖ 8443✔ IP✔
+Working (3)
+ADDRESS        IP             TIME    PORTS
 
-[FAIL] 8.8.8.8 -> 8.8.8.8 -> 443✖ 2053✖ 2083✖ 2087✖ 2096✖ 8443✖
+hcaptcha.com   104.19.229.21  84ms    443 2053 2083 2087 2096 8443
+               104.19.230.21  88ms    443 2053 2083 2087 2096 8443
 
-[ERROR] bad-domain.test (Could not resolve)
+104.19.230.21  104.19.230.21  91ms    443 2053 2083 2087 2096 8443
 
-[FILTERED] internal.test -> 10.0.0.1 (Blocked/Internal IP)
+example.com    104.20.23.154  120ms   443 2053 8443
+
+Not working (2)
+8.8.8.8      wrong certificate
+bad.example  domain not found
+
+Done in 6s, 2027-01-01 16:30
+Saved to result.txt
 ```
 
-## Final Summary
-
-At the end of the scan, the tool generates a categorized summary including:
-
-- OK targets
-- IP verified targets
-- Failed targets
-- Resolve failed targets
-- Filtered/internal IPs
+The same result is saved to `result.txt`, so you can check it later. Each address is shown with its working IPs, fastest first.
 
 ## Notes
 
-- This tool performs TCP port checks and optional Cloudflare IP verification
-- IP verification uses Cloudflare `/cdn-cgi/trace`
-- It does NOT perform real TLS fingerprint spoofing
-- Results may vary depending on CDN behavior and network restrictions
+- Ports `443`, `2053`, `2083`, `2087`, `2096` and `8443` are always scanned
+- IPs are tested with the domain `www.cloudflare.com`; use `--sni` to change it
+- On slow internet, use `--timeout 5 --retry 2`
+- If more than 10 addresses fail, the screen shows only the number for each reason; `result.txt` lists them all
+- It does NOT perform SNI spoofing
+
+## Build
+
+With [Go](https://go.dev/dl/) 1.26 or newer:
+
+```bash
+go build
+```
 
 ## Contribution
 

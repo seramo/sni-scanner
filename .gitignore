@@ -1,1 +1,5 @@
 /.idea/
+/dist/
+/sni-scanner
+/sni-scanner.exe
+/result.txt

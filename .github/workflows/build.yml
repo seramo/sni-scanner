@@ -1,0 +1,77 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - run: go vet
+      - run: go test
+      - name: Scan a real address
+        shell: bash
+        run: |
+          go run . www.cloudflare.com
+          grep "Working (1)" result.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+        run: |
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "dist/sni-scanner_$3"; }
+          build windows amd64 windows_amd64.exe
+          build windows arm64 windows_arm64.exe
+          build darwin amd64 macos_amd64
+          build darwin arm64 macos_arm64
+          build linux amd64 linux_amd64
+          build linux arm64 linux_arm64
+          build android arm64 android_arm64
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Download the file for your device:
+
+            | Device | File |
+            |---|---|
+            | Windows | `sni-scanner_windows_amd64.exe` |
+            | Windows on ARM | `sni-scanner_windows_arm64.exe` |
+            | Mac with Apple chip (M1 or newer) | `sni-scanner_macos_arm64` |
+            | Mac with Intel chip | `sni-scanner_macos_amd64` |
+            | Linux | `sni-scanner_linux_amd64` |
+            | Linux on ARM | `sni-scanner_linux_arm64` |
+            | Android (Termux) | `sni-scanner_android_arm64` |
+
+            How to use it: https://github.com/${{ github.repository }}#usage
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "SNI Scanner $GITHUB_REF_NAME" --notes "$NOTES" --generate-notes
